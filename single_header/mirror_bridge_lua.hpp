@@ -104,21 +104,20 @@ consteval std::string spell(info t);
 consteval std::string qualified(info entity) {
     std::string name(identifier_of(entity));
 
-    // parent_of is only a constant expression for a class or namespace
-    // member -- its own contract says so -- and asking anyway is a hard
-    // error, not an empty answer. box2d declares entities that are neither,
-    // and one of them took the whole discovery unit down: the unit failed to
-    // compile, so discovery fell back to the text scan for the entire
-    // library and reported 92 classes all called B2_API. One unanswerable
-    // name should cost that name, not the library.
-    if (!is_class_member(entity) && !is_namespace_member(entity)) return name;
+    // parent_of is only a constant expression for an entity that has a
+    // parent -- its own contract says so -- and asking anyway is a hard
+    // error, not an empty answer. is_class_member/is_namespace_member are
+    // not sufficient predicates: GCC reports a global `extern "C"` function
+    // as a namespace member yet has_parent is false and parent_of throws.
+    // Checking has_parent first is the exact precondition.
+    if (!has_parent(entity)) return name;
 
     info p = parent_of(entity);
     while (true) {
         if (is_namespace(p)) {
             if (!has_identifier(p)) break;   // global (or anonymous) namespace
             name = std::string(identifier_of(p)) + "::" + name;
-            if (!is_class_member(p) && !is_namespace_member(p)) break;
+            if (!has_parent(p)) break;
             p = parent_of(p);
         } else if (is_type(p)) {
             name = spell(p) + "::" + name;
@@ -645,11 +644,11 @@ consteval std::size_t get_data_member_with_bases_count() {
 // namespace costs one comparison.
 consteval bool is_declared_in_std(std::meta::info cls) {
     std::meta::info scope = cls;
-    while (std::meta::is_class_member(scope) || std::meta::is_namespace_member(scope)) {
+    while (std::meta::has_parent(scope)) {
         scope = std::meta::parent_of(scope);
         if (std::meta::is_namespace(scope) && std::meta::has_identifier(scope) &&
             std::meta::identifier_of(scope) == "std" &&
-            std::meta::parent_of(scope) == ^^::) {
+            std::meta::has_parent(scope) && std::meta::parent_of(scope) == ^^::) {
             return true;
         }
     }

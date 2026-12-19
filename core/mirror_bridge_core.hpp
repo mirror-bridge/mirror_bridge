@@ -439,11 +439,11 @@ consteval std::size_t get_data_member_with_bases_count() {
 // namespace costs one comparison.
 consteval bool is_declared_in_std(std::meta::info cls) {
     std::meta::info scope = cls;
-    while (std::meta::is_class_member(scope) || std::meta::is_namespace_member(scope)) {
+    while (std::meta::has_parent(scope)) {
         scope = std::meta::parent_of(scope);
         if (std::meta::is_namespace(scope) && std::meta::has_identifier(scope) &&
             std::meta::identifier_of(scope) == "std" &&
-            std::meta::parent_of(scope) == ^^::) {
+            std::meta::has_parent(scope) && std::meta::parent_of(scope) == ^^::) {
             return true;
         }
     }
